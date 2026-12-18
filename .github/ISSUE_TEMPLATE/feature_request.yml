@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a focused change.
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What are you trying to do that the library does not support?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed change
+      description: How would the change solve the problem?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Public function signatures
+      description: Would a public function signature change? If so, show the current and proposed signatures.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Evidence
+      description: If this claims a speedup or a new attack, say how it can be measured or checked.
+    validations:
+      required: false
