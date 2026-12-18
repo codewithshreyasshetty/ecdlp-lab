@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a wrong result, a crash, or a disagreement between algorithms.
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What is wrong? If two algorithms disagree, say which ones.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: ecdlp-lab version
+      description: Run pip show ecdlp-lab.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Python version and environment
+      description: Include your operating system.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps or code to reproduce it
+      description: Paste a minimal snippet and the command you ran.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened
+      description: Include the relevant output, including group operation counts if you have them.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you expected
+      description: Describe the expected result.
+    validations:
+      required: true
