@@ -1,0 +1,7 @@
+contact_links:
+  - name: Documentation
+    url: https://github.com/simomistralii/ecdlp-lab/tree/main/docs
+    about: How the algorithms work, what the benchmarks measure, and what this lab does not do.
+  - name: Contributing guide
+    url: https://github.com/simomistralii/ecdlp-lab/blob/main/CONTRIBUTING.md
+    about: The local checks and the guidance for proposing changes.
