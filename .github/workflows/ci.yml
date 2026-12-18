@@ -1,0 +1,31 @@
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest pytest-cov hypothesis ruff mypy build twine
+      - run: pip install -e .
+      - run: ruff check ecdlp tests benchmarks examples
+      - run: ruff format --check ecdlp tests benchmarks examples
+      - run: mypy ecdlp
+      - run: pytest -q --cov=ecdlp --cov-report=term-missing --cov-report=xml
+      - name: Coverage summary
+        if: matrix.python == '3.12'
+        run: |
+          echo "### Coverage" >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - run: python benchmarks/verify.py --instances 50
+      - run: python benchmarks/bench.py --quick
+      - name: Build and check the package
+        run: |
+          python -m build
+          python -m twine check dist/*
