@@ -33,6 +33,7 @@ nav:
   - How the algorithms work: algorithms.md
   - Benchmarks: benchmarks.md
   - Security: security.md
+  - Estimating a curve: estimate.md
 
 markdown_extensions:
   - admonition
