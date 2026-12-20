@@ -6,6 +6,8 @@ python -m ecdlp mul --curve secp256k1 --k 0x1234 --method glv
 python -m ecdlp attack --curve toy-24 --k 12345
 python -m ecdlp attack --curve toy-24 --method mov
 python -m ecdlp pair --curve toy-20
+python -m ecdlp estimate --curve secp256k1
+python -m ecdlp estimate --p 101 --a 1 --b 32
 python -m ecdlp bench --quick
 python -m ecdlp verify --instances 20
 """
@@ -22,8 +24,10 @@ from pathlib import Path
 from types import ModuleType
 
 from .attacks import solve
+from .curve import Curve
 from .curves import NAMED, get
 from .encoding import encode_compressed, point_to_hex
+from .estimate import FINE, WEAK, estimate
 from .field import is_prime
 from .glv import NoEndomorphism
 from .scalar_mul import METHODS, FixedBaseTable, OpCounter
@@ -234,6 +238,61 @@ def _load_script(name: str) -> ModuleType:
     return module
 
 
+def cmd_estimate(args: argparse.Namespace) -> int:
+    """Report the cost of the best known attack on a curve, with the reasoning."""
+    if args.all:
+        seen: dict[str, Curve] = {}
+        for curve in NAMED.values():
+            seen.setdefault(curve.name or repr(curve), curve)
+        results = [estimate(curve) for _, curve in sorted(seen.items())]
+        if args.json:
+            print(json.dumps([result.to_dict() for result in results]))
+            return 0
+        header = (
+            f"{'curve':12s} {'p bits':>7s} {'n bits':>7s} {'q bits':>7s} {'security':>9s}  verdict"
+        )
+        print(header)
+        for result in results:
+            q_bits = "-" if result.subgroup_bits is None else str(result.subgroup_bits)
+            security = "-" if result.security_bits is None else f"{result.security_bits:g}"
+            print(
+                f"{result.curve:12s} {result.p_bits:7d} {result.order_bits or 0:7d} "
+                f"{q_bits:>7s} {security:>9s}  {result.verdict}"
+            )
+        print("\nrun `ecdlp estimate --curve NAME` for the arithmetic behind a row")
+        return 0
+
+    if args.p is not None:
+        if args.curve:
+            raise SystemExit("error: pass either --curve or --p, not both")
+        if args.b is None:
+            raise SystemExit("error: --p needs --b (the curve constant)")
+        point = None
+        if args.point:
+            point = (int(args.point[0], 0), int(args.point[1], 0))
+        try:
+            curve = Curve(
+                args.p,
+                args.a,
+                args.b,
+                n=args.n,
+                g=point,
+                h=args.h,
+                name=args.name,
+            )
+        except ValueError as error:
+            raise SystemExit(f"error: {error}") from error
+    else:
+        curve = _curve_from_args(args.curve or "secp256k1")
+
+    result = estimate(curve)
+    if args.json:
+        print(json.dumps(result.to_dict()))
+    else:
+        print(result.format())
+    return 0 if result.verdict in (FINE, WEAK) else 1
+
+
 def cmd_bench(args: argparse.Namespace) -> int:
     return int(_load_script("bench").main(quick=args.quick))
 
@@ -292,6 +351,29 @@ def build_parser() -> argparse.ArgumentParser:
     pair.add_argument("--seed", type=int, default=0)
     pair.add_argument("--json", action="store_true")
     pair.set_defaults(func=cmd_pair)
+
+    estimator = sub.add_parser(
+        "estimate",
+        help="report the cost of the best known attack on a curve",
+        description=(
+            "Report the cost of the best known attack on a curve, computed from its "
+            "parameters, with the reasoning shown. Exit code 0 for a verdict of fine or "
+            "weak, 1 for broken or unknown."
+        ),
+    )
+    estimator.add_argument("--curve", default=None, help="named or generated curve")
+    estimator.add_argument("--p", type=_parse_int, default=None, help="field prime")
+    estimator.add_argument("--a", type=_parse_int, default=0, help="curve coefficient a")
+    estimator.add_argument("--b", type=_parse_int, default=None, help="curve coefficient b")
+    estimator.add_argument("--n", type=_parse_int, default=None, help="subgroup order n")
+    estimator.add_argument("--h", type=_parse_int, default=None, help="cofactor h")
+    estimator.add_argument("--name", default=None, help="label for a curve given as parameters")
+    estimator.add_argument(
+        "--point", nargs=2, metavar=("X", "Y"), help="generator, to check that n*G = O"
+    )
+    estimator.add_argument("--all", action="store_true", help="one row per named curve")
+    estimator.add_argument("--json", action="store_true")
+    estimator.set_defaults(func=cmd_estimate, curve=None)
 
     bench = sub.add_parser("bench", help="regenerate docs/benchmarks.md")
     bench.add_argument("--quick", action="store_true")

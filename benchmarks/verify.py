@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
 from ecdlp.attacks import bsgs, kangaroo, mov, pohlig_hellman, pollard_rho
 from ecdlp.curves import P256, SECP256K1, smooth_curve, toy_curve
 from ecdlp.encoding import decode, encode_compressed, encode_uncompressed
+from ecdlp.estimate import CAVEAT, count_points, estimate
 from ecdlp.field import is_prime
 from ecdlp.glv import glv_mul, supports_glv
 from ecdlp.pairing import (
@@ -196,6 +197,55 @@ def check_encoding(instances: int) -> None:
             )
 
 
+def check_estimate() -> None:
+    """The estimate must give the known answer, and must refuse to guess."""
+    from ecdlp.curve import Curve
+
+    for curve in (SECP256K1, P256):
+        result = estimate(curve)
+        check(result.verdict == "fine", f"{curve.name}: estimate did not come out fine")
+        check(
+            result.security_bits == 128.0,
+            f"{curve.name}: estimate gave {result.security_bits} bits instead of 128",
+        )
+        check(result.largest_prime_factor == curve.n, f"{curve.name}: wrong prime factor")
+        check(
+            result.embedding_degree_capped,
+            f"{curve.name}: an ordinary curve should have an embedding degree above the search",
+        )
+
+    small = estimate(toy_curve(24))
+    check(small.verdict == "broken", "toy-24: estimate did not come out broken")
+    check(small.embedding_degree == 2, "toy-24: supersingular curve should have k = 2")
+
+    smooth = estimate(smooth_curve(48))
+    check(smooth.verdict == "broken", "smooth-48: estimate did not come out broken")
+    check(
+        smooth.subgroup_bits is not None
+        and smooth.order_bits is not None
+        and smooth.subgroup_bits < smooth.order_bits,
+        "smooth-48: largest prime factor should be smaller than the order",
+    )
+
+    # A curve with no order in a field too large to count must be unknown.
+    unknown = estimate(Curve(1_000_003, 1, 1))
+    check(unknown.verdict == "unknown", "an order-less curve should be unknown")
+    check(unknown.security_bits is None, "an order-less curve should have no security number")
+
+    # The caveat travels with every report, including the JSON.
+    for result in (estimate(SECP256K1), small, unknown):
+        check(result.caveat == CAVEAT, "estimate: caveat missing from a report")
+        check(
+            result.to_dict().get("caveat") == CAVEAT,
+            "estimate: caveat missing from the JSON form",
+        )
+
+    # Counting points and the anomalous case must agree with each other.
+    anomalous = Curve(101, 1, 32)
+    check(count_points(anomalous) == 101, "count_points: #E(F_101) should be 101")
+    check(estimate(anomalous).verdict == "broken", "an anomalous curve should be broken")
+
+
 def check_cli() -> None:
     from ecdlp.cli import main as cli_main
 
@@ -213,6 +263,11 @@ def check_cli() -> None:
         "cli: mov attack failed",
     )
     check(cli_main(["pair", "--curve", "toy-16", "--json"]) == 0, "cli: pair failed")
+    check(cli_main(["estimate", "--curve", "secp256k1"]) == 0, "cli: estimate failed")
+    check(
+        cli_main(["estimate", "--curve", "toy-24"]) == 1,
+        "cli: estimate should exit 1 for a broken curve",
+    )
 
 
 def main(instances: int = 50) -> int:
@@ -225,6 +280,7 @@ def main(instances: int = 50) -> int:
     check_attacks(max(3, instances // 10))
     check_pairing()
     check_encoding(instances)
+    check_estimate()
     check_cli()
     if failures:
         print(f"FAILED with {len(failures)} problem(s):")
@@ -233,7 +289,8 @@ def main(instances: int = 50) -> int:
         return 1
     print(
         "all checks passed: curve parameters, golden vectors, five scalar multiplication "
-        "algorithms, five attacks, pairing bilinearity, SEC 1 encoding, CLI"
+        "algorithms, five attacks, pairing bilinearity, the security estimate, SEC 1 "
+        "encoding, CLI"
     )
     return 0
 

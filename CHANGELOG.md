@@ -17,6 +17,25 @@ All notable changes to this project are documented here. The format follows [Kee
 - `benchmarks/verify.py` kept failures from an earlier `main()` call in the same process. It now starts each run clean.
 - The README usage block said 301 and 168 group operations for its scalar; the counts for that scalar are 294 and 170, and a test now checks them.
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- `ecdlp estimate`: the cost of the best known attack on a curve, computed from its parameters, with the arithmetic shown instead of a bare number. Pohlig-Hellman reduction to the largest prime factor of the order, Pollard's rho and baby-step giant-step priced in that subgroup, a Hasse consistency check on the parameters, the anomalous case (`#E = p`, linear time), and the embedding degree that decides whether the MOV reduction applies.
+- Verdicts `fine`, `weak`, `broken` and `unknown`, with the reasons printed and the caveat printed beside every number: this is the best known attack, not the best possible attack. Exit code 0 for `fine` and `weak`, 1 for `broken` and `unknown`.
+- `unknown` is a real answer: a curve with no recorded order in a field too large to count here, an order that cannot be factored, or parameters that fail Hasse's bound comes back as unknown rather than as a number resting on a guess.
+- `ecdlp.estimate` module: `estimate`, `estimate_params`, `count_points`, `factor_partial`, `embedding_degree`, `pollard_rho_ops`, and the `Estimate` and `Check` types.
+- `ecdlp estimate --all`, one row per named curve.
+- `docs/estimate.md`, the design note the command was built from, including what it deliberately does not model.
+
+### Changed
+
+- `benchmarks/verify.py` cross-checks the estimate against the known answers: 128 bits for secp256k1 and P-256, `broken` for the toy and smooth curves, `unknown` for a curve with no order, and the caveat present in both the report and its JSON form.
+
+### Note
+
+PyPI's 0.2.0 predates the GLV and pairing work in this file. 0.3.0 is the first release where the package and this changelog agree, and it is a superset of both.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

@@ -35,6 +35,7 @@ That asymmetry, easy one way and infeasible the other, is the whole reason ellip
 | Attacks | brute force, baby-step giant-step, Pollard's rho (Brent), Pollard's kangaroo, Pohlig-Hellman with CRT, and the pairing-based MOV reduction |
 | Pairings | F_p^2 arithmetic, the distortion map, Miller's algorithm, and the reduced Tate pairing on the supersingular toy curves |
 | Encoding | SEC 1 compressed and uncompressed point encoding, with decompression |
+| Estimate | `ecdlp estimate`: the cost of the best known attack on any curve you give it, with the reasoning and the caveat printed next to the number |
 | Tooling | CLI, a benchmark generator that writes [docs/benchmarks.md](docs/benchmarks.md) and every chart in this README, and `benchmarks/verify.py`, a cross-check that CI runs |
 
 Every attack result is checked by recomputing k·P before it is reported, so a wrong answer is reported as a failure, never as an answer.
@@ -195,6 +196,56 @@ supersingular curve with p = 2 (mod 3); p = 1 (mod 3). ...
 
 Checking the embedding degree is part of choosing a standard curve, and this is what that check is for.
 
+### Checking a curve you are handed
+
+The two failures above are what to look for in any curve, and `ecdlp estimate` looks for both of them, plus the anomalous case, on whatever parameters you give it. It prints the arithmetic rather than a number, because a security number quoted without its assumptions gets used to justify something it never said.
+
+```bash
+python -m ecdlp estimate --curve secp256k1
+python -m ecdlp estimate --curve toy-24
+python -m ecdlp estimate --p 101 --a 1 --b 32
+python -m ecdlp estimate --all
+```
+
+```text
+secp256k1, p has 256 bits
+
+order
+  n = 0xffffffffffff...d0364141 (256 bits), from the curve definition
+  n is prime (probable prime test above 3.3e24, see ecdlp.field)
+  cofactor h = 1
+  n*G = O: yes (this shows the order of G divides n; it does not prove equality)
+
+best known attack
+  n is prime, so Pohlig-Hellman has nothing smaller to work in
+  generic attack on a 256-bit subgroup: Pollard's rho needs about 2^128.3 group operations
+  baby-step giant-step: about 2^128 operations and 2^128 stored points
+  security level: 128 bits
+
+special cases
+  order consistent with Hasse: ok -- h*n = 0xffffffffffff...d0364141 is 432420386565659656852420866390673177327 away from p + 1, inside 2*sqrt(p) = 0x1fffffffffff...fffffffe
+  cofactor above 1: ok -- h = 1: the group is the subgroup
+  anomalous (#E = p): ok -- #E is not p
+  embedding degree (MOV): ok -- more than 1000: no MOV/SSSA transfer to a small field
+
+verdict: fine
+  n is prime, so Pohlig-Hellman gains nothing over the generic attack
+  the best known generic attack on that subgroup needs about 2^128.3 group operations, which is 128 bits of security
+  no known attack in this model beats the generic bound; that is not a proof of safety, and it says nothing about how the curve is implemented
+
+caveat: This is the best known attack, not the best possible attack. A curve that comes out fine here is not proven safe: it means no published attack in this lab's model beats the generic bound, and nothing here rules out a better one. Nothing in this lab recovers a real key.
+```
+
+The last line is the reason the command can be trusted at all: it prices the best known attack, not the best possible one, and it says so every time. The same command on the curves in this repository shows the failures:
+
+| Curve | What the estimate finds | Verdict |
+| --- | --- | --- |
+| `toy-24` | a 24-bit prime order, and an embedding degree of 2, so the MOV reduction above applies | `broken` |
+| `smooth-48` | a 48-bit order whose largest prime factor is 13 bits, so Pohlig-Hellman solves a 13-bit problem | `broken` |
+| `--p 101 --a 1 --b 32` | exactly 101 points in a field of 101 elements: anomalous, so the discrete log is linear time | `broken` |
+
+It also answers "unknown" when the inputs do not allow an answer: a curve with no recorded order in a field too large to count here, an order that cannot be factored, or parameters that fail Hasse's bound. It never substitutes a guess for a computation. Verdicts are `fine` (100 bits or more, no shortcut), `weak` (80 to 100), `broken` and `unknown`, and the exit code is 0 for the first two and 1 for the last two, so it can gate a script. The spec, including what it deliberately does not model, is [docs/estimate.md](docs/estimate.md).
+
 ## What this lab does not do
 
 Being precise about the limits is the point of the repo, so:
@@ -204,6 +255,7 @@ Being precise about the limits is the point of the repo, so:
 - **It is not a cryptography library.** No ECDSA, no ECDH, no key generation, no hashing to a curve, no serialisation beyond SEC 1 point encoding. The pairing is here as an attack, not as a signature scheme.
 - **The toy curves are not security models.** The prime-order toy curves are supersingular, which is what makes the MOV reduction above work on them, and the smooth ones have smooth order on purpose. They exist to measure attacks.
 - **No index calculus.** The MOV *reduction* is implemented; the sub-exponential field solver that would turn it into an asymptotic break is not.
+- **`estimate` does not count points.** A curve with no recorded order gets `unknown` rather than a computed order; this lab does not implement SEA. It also does not price the transfer target: it reports the embedding degree, which decides whether the MOV reduction applies, and stops there.
 - **No Frey-Ruck, no SSSA for anomalous curves, no GHS, no summation polynomials, no parallel rho with distinguished points.** Good first issues, all of them.
 - **No Edwards or Montgomery curve forms, no GLS, no batch tricks beyond the table build.** Those are real speedups in production code.
 
@@ -236,6 +288,7 @@ python -m ecdlp mul --curve secp256k1 --k 0x2 --method glv
 python -m ecdlp attack --curve toy-24 --k 987654
 python -m ecdlp attack --curve toy-24 --method mov
 python -m ecdlp pair --curve toy-20          # show that the pairing is bilinear
+python -m ecdlp estimate --curve secp256k1  # price the best known attack, with the caveat
 python -m ecdlp bench --quick               # needs a clone: it rewrites docs/
 python -m ecdlp verify --instances 50       # needs a clone: it runs benchmarks/verify.py
 ```
@@ -267,6 +320,7 @@ The tests check the group law against itself on small curves, and the scalar mul
 - [docs/algorithms.md](docs/algorithms.md): the group law, the five multiplication methods, how each attack works with its cost, and how the pairing is built.
 - [docs/benchmarks.md](docs/benchmarks.md): generated tables. Do not edit by hand; run the script.
 - [docs/security.md](docs/security.md): what 128-bit security means here, why this code is not constant time, and what would have to be true for an attack to matter.
+- [docs/estimate.md](docs/estimate.md): the design note for `ecdlp estimate`: what it computes, the verdict rules, and what it deliberately leaves out.
 - [SECURITY.md](SECURITY.md): what counts as a vulnerability in a repository whose toy curves are meant to be broken.
 
 ## Contributing

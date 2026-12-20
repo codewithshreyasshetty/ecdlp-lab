@@ -23,6 +23,7 @@ from .attacks import (
 from .curve import Curve, Point
 from .curves import NAMED, P256, SECP256K1, get, smooth_curve, tiny_curve, toy_curve
 from .encoding import decode, encode_compressed, encode_uncompressed, format_point
+from .estimate import Check, Estimate, estimate, estimate_params
 from .field import inv_mod, is_prime, sqrt_mod
 from .glv import Endomorphism, NoEndomorphism, endomorphism, glv_mul, supports_glv
 from .pairing import (
@@ -43,15 +44,17 @@ from .scalar_mul import (
     wnaf_mul,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "NAMED",
     "P256",
     "SECP256K1",
     "AttackResult",
+    "Check",
     "Curve",
     "Endomorphism",
+    "Estimate",
     "FieldOpCounter",
     "FixedBaseTable",
     "NoEndomorphism",
@@ -66,6 +69,8 @@ __all__ = [
     "encode_compressed",
     "encode_uncompressed",
     "endomorphism",
+    "estimate",
+    "estimate_params",
     "field_dlog",
     "format_point",
     "get",
