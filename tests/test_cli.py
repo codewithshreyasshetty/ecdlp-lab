@@ -124,6 +124,8 @@ def test_verify_and_bench_explain_a_missing_checkout(monkeypatch):
 def test_verify_runs_in_process(capsys):
     assert main(["verify", "--instances", "2"]) == 0
     assert "all checks passed" in capsys.readouterr().out
+
+
 def test_curves_command_json(capsys):
     assert main(["curves", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
