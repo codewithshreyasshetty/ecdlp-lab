@@ -275,6 +275,7 @@ def check_cli(json_output: bool = False) -> None:
     check(estimate_ok, "cli: estimate failed")
     check(estimate_broken_ok, "cli: estimate should exit 1 for a broken curve")
 
+
 def main(instances: int = 50, json_output: bool = False) -> int:
     # Start clean, so a second run in the same process cannot report the first
     # run's failures, or pass because an earlier run left the list empty.
