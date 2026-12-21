@@ -314,9 +314,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     if args.instances < 1:
         raise SystemExit("error: --instances must be at least 1")
-    return int(
-        _load_script("verify").main(instances=args.instances, json_output=args.json)
-    )
+    return int(_load_script("verify").main(instances=args.instances, json_output=args.json))
 
 
 def build_parser() -> argparse.ArgumentParser:
